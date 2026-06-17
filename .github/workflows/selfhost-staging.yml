@@ -1,0 +1,40 @@
+name: Self-host • staging validate
+
+# Candidate validation. Push a chosen commit to `staging` -> build SHA-tagged
+# images, deploy to the carbon-staging project (separate ports/volumes), apply
+# migrations, smoke test. Green here is the gate to promote into `production`.
+on:
+  push:
+    branches: [staging]
+
+concurrency:
+  group: selfhost-staging
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: [self-hosted, carbon]
+    env:
+      COMPOSE_PROJECT: carbon-staging
+      CARBON_DEPLOY_DIR: /home/lab/Projects/Wayland/carbon-staging
+      ENV_FILE: /home/lab/Projects/Wayland/carbon-staging/self-host/.env
+      # Staging host ports (distinct from prod 33580-82 / 5432).
+      DB_HOST_PORT: "5433"
+      GATEWAY_PORT: "33680"
+      ERP_PORT: "33681"
+      MES_PORT: "33682"
+    steps:
+      - name: Deploy candidate to staging
+        run: |
+          self-host/scripts/deploy.sh "${GITHUB_SHA}"
+      - name: Smoke test
+        run: |
+          ANON_KEY="$(grep '^SUPABASE_ANON_KEY=' "$ENV_FILE" | cut -d= -f2)" \
+          GATEWAY_PORT="$GATEWAY_PORT" ERP_PORT="$ERP_PORT" MES_PORT="$MES_PORT" \
+          PG_CONTAINER="${COMPOSE_PROJECT}-postgres-1" \
+            self-host/scripts/smoke.sh
+      - name: Tear down staging (free RAM)
+        if: always()
+        run: |
+          docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" \
+            -f self-host/docker-compose.prod.yml down

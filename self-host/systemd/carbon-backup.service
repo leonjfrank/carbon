@@ -1,0 +1,13 @@
+[Unit]
+Description=Carbon prod Postgres backup
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/home/lab/Projects/Wayland/carbon-selfhost/self-host/scripts/backup.sh
+
+# Install as a user unit (no root needed):
+#   mkdir -p ~/.config/systemd/user
+#   cp self-host/systemd/carbon-backup.{service,timer} ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now carbon-backup.timer
+#   loginctl enable-linger lab   # so the timer runs without an active login

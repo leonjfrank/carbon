@@ -1,0 +1,19 @@
+# LAN TLS for the Carbon ERP/MES UIs via Caddy's internal CA.
+# Requires LAN DNS (or /etc/hosts on clients) mapping these names to 192.168.178.96,
+# and trusting Caddy's local CA (or accepting the cert) on client machines.
+#
+# Run on the host:   caddy run --config self-host/Caddyfile
+# (proxies to the erp/mes host ports published by docker-compose.prod.yml)
+
+{
+	# Issue certs from Caddy's built-in local CA (no public ACME on a LAN).
+	local_certs
+}
+
+erp.wayland.lan {
+	reverse_proxy 192.168.178.96:33581
+}
+
+mes.wayland.lan {
+	reverse_proxy 192.168.178.96:33582
+}

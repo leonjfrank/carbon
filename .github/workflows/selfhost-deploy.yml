@@ -1,0 +1,36 @@
+name: Self-host • production deploy
+
+# Promote a validated commit. Merging `staging` -> `production` triggers this.
+# The `production` GitHub Environment must have a required-reviewers protection
+# rule, so the deploy pauses for manual approval before it runs.
+on:
+  push:
+    branches: [production]
+
+concurrency:
+  group: selfhost-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, carbon]
+    environment: production   # <- attach a required-reviewers rule in repo settings
+    env:
+      COMPOSE_PROJECT: carbon-prod
+      CARBON_DEPLOY_DIR: /home/lab/Projects/Wayland/carbon-selfhost
+      ENV_FILE: /home/lab/Projects/Wayland/carbon-selfhost/self-host/.env
+      DB_HOST_PORT: "5432"
+      GATEWAY_PORT: "33579"
+      ERP_PORT: "33581"
+      MES_PORT: "33582"
+    steps:
+      - name: Backup prod DB before migrating
+        run: self-host/scripts/backup.sh
+      - name: Deploy (immutable SHA) to production
+        run: self-host/scripts/deploy.sh "${GITHUB_SHA}"
+      - name: Smoke test
+        run: |
+          ANON_KEY="$(grep '^SUPABASE_ANON_KEY=' "$ENV_FILE" | cut -d= -f2)" \
+          GATEWAY_PORT="$GATEWAY_PORT" ERP_PORT="$ERP_PORT" MES_PORT="$MES_PORT" \
+          PG_CONTAINER="${COMPOSE_PROJECT}-postgres-1" \
+            self-host/scripts/smoke.sh
